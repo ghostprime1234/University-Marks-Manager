@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from typing import Any, Optional, Protocol
 import uuid
 
@@ -10,6 +11,7 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from src.app.version import DEFAULT_API_VERSION
 from src.core.services.sync_hooks import (
     build_client_pull_args,
     flush_deferred_recalculations,
@@ -86,6 +88,24 @@ class SyncTransport(Protocol):
         ...
 
 
+def resolve_sync_api_prefix() -> str:
+    """Resolve the remote sync API prefix from SYNC_API_PREFIX or API_VERSION.
+
+    Defaults to ``/api/v2/sync`` when neither env var is set, matching the
+    app's mounted sync router prefix (e.g. ``API_VERSION=2`` -> ``/api/v2/sync``).
+    """
+    explicit = os.getenv("SYNC_API_PREFIX", "").strip()
+    if explicit:
+        normalized = explicit if explicit.startswith("/") else f"/{explicit}"
+        return normalized.rstrip("/") or "/api/v2/sync"
+
+    raw_version = os.getenv("API_VERSION", DEFAULT_API_VERSION).strip().strip("/")
+    if not raw_version:
+        return f"/api/{DEFAULT_API_VERSION}/sync"
+    version_segment = f"v{raw_version}" if raw_version.isdigit() else raw_version
+    return f"/api/{version_segment}/sync"
+
+
 class HttpSyncTransport:
     """HTTP transport backed by httpx.Client or FastAPI TestClient."""
 
@@ -95,7 +115,7 @@ class HttpSyncTransport:
         *,
         auth_token: Optional[str] = None,
         http_client: Optional[Any] = None,
-        api_prefix: str = "/api/v1/sync",
+        api_prefix: str = f"/api/{DEFAULT_API_VERSION}/sync",
         timeout: float = 30.0,
     ):
         self.base_url = base_url.rstrip("/")
@@ -117,6 +137,8 @@ class HttpSyncTransport:
         return path
 
     def push(self, request: SyncPushRequest) -> SyncPushResponse:
+        if not self.auth_token:
+            logger.warning("Sync push attempted without auth token (has_token=%s)", False)
         payload = request.model_dump(mode="json")
         if self._external_client is not None:
             resp = self._external_client.post(
@@ -453,6 +475,7 @@ __all__ = [
     "PureLocalModeError",
     "PrePushGuard",
     "SyncTransport",
+    "resolve_sync_api_prefix",
     "HttpSyncTransport",
     "SyncClient",
 ]

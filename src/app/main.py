@@ -17,16 +17,18 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import FileResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, FileSystemLoader, select_autoescape
-from sqlmodel import SQLModel
+from sqlmodel import SQLModel, Session
 from starlette.middleware.sessions import SessionMiddleware
 from dotenv import load_dotenv
 
 # Local imports
+from src.app.version import DEFAULT_API_VERSION, __version__ as DEFAULT_APP_VERSION
 from src.infrastructure.db import models  # noqa: F401
 from src.infrastructure.db.engine import engine, wait_for_database
 from src.presentation.api.routers import api_router as api, sync_router, local_router
 from src.presentation.web.views import views
 from src.core.auth import extract_token_from_request, verify_supabase_token, ensure_uuid
+from src.core.services.sync_hooks import register_sync_hooks, unregister_sync_hooks
 
 
 class HealthCheckFilter(logging.Filter):
@@ -55,16 +57,21 @@ except Exception:
     pass
 
 app_name = os.getenv("APP_NAME", "Marks Manager")
-app_version = os.getenv("APP_VERSION", "dev")
-raw_api_version = os.getenv("API_VERSION", "v1").strip().strip("/")
-api_version = f"v{raw_api_version}" if raw_api_version.isdigit() else raw_api_version
+raw_app_version = os.getenv("APP_VERSION", DEFAULT_APP_VERSION).strip()
+app_version = raw_app_version.lstrip("vV") or DEFAULT_APP_VERSION
+raw_api_version = os.getenv("API_VERSION", DEFAULT_API_VERSION).strip().strip("/")
+api_version = (
+    f"v{raw_api_version}"
+    if raw_api_version.isdigit()
+    else (raw_api_version or DEFAULT_API_VERSION)
+)
 
 @asynccontextmanager
 async def lifespan(fastapi_app: FastAPI):
     """Application lifespan context.
 
-    Startup: create tables (idempotent) and initialize Jinja2 environment.
-    Shutdown: currently no actions (placeholder for future resource cleanup).
+    Startup: create tables (idempotent), register SQLAlchemy sync hooks, and initialize Jinja2 environment.
+    Shutdown: cleanly unregister SQLAlchemy sync hooks.
     """
     # Startup
     # Ensure the database is reachable before creating tables (handles container races)
@@ -126,12 +133,16 @@ async def lifespan(fastapi_app: FastAPI):
         supabase_url=os.getenv("SUPABASE_URL", ""),
         supabase_anon_key=os.getenv("SUPABASE_ANON_KEY", ""),
     )
-    # ...existing code...
-    yield
-    # Shutdown (no-op)
+    # Register SQLAlchemy sync hooks on startup (and --reload restarts)
+    register_sync_hooks(Session)
+    try:
+        yield
+    finally:
+        # Shutdown: cleanly unregister sync hooks
+        unregister_sync_hooks(Session)
 
 
-APPLICATION = FastAPI(title="University Marks Manager API", lifespan=lifespan)
+APPLICATION = FastAPI(title="University Marks Manager API", version=app_version, lifespan=lifespan)
 
 # Use API_VERSION for API prefix
 API_PREFIX = f"/api/{api_version}" if api_version else "/api"

@@ -5,7 +5,7 @@ from src.infrastructure.db.models import Subject
 
 
 def test_post_assignment_syncs_subject_total(client, session, sample_data):
-    """POST /api/v1/assignments/ must synchronize subjects.total_mark."""
+    """POST /api/v2/assignments/ must synchronize subjects.total_mark."""
     subject_id = sample_data["subject"].id
 
     payload = {
@@ -17,7 +17,7 @@ def test_post_assignment_syncs_subject_total(client, session, sample_data):
         "is_exam": False,
     }
 
-    response = client.post("/api/v1/assignments/", json=payload)
+    response = client.post("/api/v2/assignments/", json=payload)
     assert response.status_code == 201
     data = response.json()
     assert data["assessment"] == "Midterm Exam"
@@ -31,7 +31,7 @@ def test_post_assignment_syncs_subject_total(client, session, sample_data):
 
 
 def test_put_assignment_syncs_subject_total(client, session, sample_data):
-    """PUT /api/v1/assignments/{id} must synchronize subjects.total_mark."""
+    """PUT /api/v2/assignments/{id} must synchronize subjects.total_mark."""
     subject_id = sample_data["subject"].id
 
     # First create an assignment
@@ -43,7 +43,7 @@ def test_put_assignment_syncs_subject_total(client, session, sample_data):
         "grade_type": "numeric",
         "is_exam": False,
     }
-    create_res = client.post("/api/v1/assignments/", json=create_payload)
+    create_res = client.post("/api/v2/assignments/", json=create_payload)
     assert create_res.status_code == 201
     assignment_id = create_res.json()["id"]
 
@@ -60,7 +60,7 @@ def test_put_assignment_syncs_subject_total(client, session, sample_data):
         "grade_type": "numeric",
         "is_exam": False,
     }
-    put_res = client.put(f"/api/v1/assignments/{assignment_id}", json=update_payload)
+    put_res = client.put(f"/api/v2/assignments/{assignment_id}", json=update_payload)
     assert put_res.status_code == 200
 
     # Verify updated total mark
@@ -70,7 +70,7 @@ def test_put_assignment_syncs_subject_total(client, session, sample_data):
 
 
 def test_delete_assignment_syncs_subject_total(client, session, sample_data):
-    """DELETE /api/v1/assignments/{id} must synchronize subjects.total_mark."""
+    """DELETE /api/v2/assignments/{id} must synchronize subjects.total_mark."""
     subject_id = sample_data["subject"].id
 
     create_payload = {
@@ -81,7 +81,7 @@ def test_delete_assignment_syncs_subject_total(client, session, sample_data):
         "grade_type": "numeric",
         "is_exam": False,
     }
-    create_res = client.post("/api/v1/assignments/", json=create_payload)
+    create_res = client.post("/api/v2/assignments/", json=create_payload)
     assert create_res.status_code == 201
     assignment_id = create_res.json()["id"]
 
@@ -90,7 +90,7 @@ def test_delete_assignment_syncs_subject_total(client, session, sample_data):
     assert subject.total_mark == 15.0
 
     # Delete assignment
-    del_res = client.delete(f"/api/v1/assignments/{assignment_id}")
+    del_res = client.delete(f"/api/v2/assignments/{assignment_id}")
     assert del_res.status_code == 204
 
     # Verify subject total_mark drops back to 0.0 and is_finalized is False
@@ -100,7 +100,7 @@ def test_delete_assignment_syncs_subject_total(client, session, sample_data):
 
 
 def test_bulk_import_syncs_subject_totals(client, session, sample_data):
-    """Bulk import /api/v1/import/{user_id} must sync distinct subject total marks."""
+    """Bulk import /api/v2/import/{user_id} must sync distinct subject total marks."""
     subject_id = sample_data["subject"].id
     user_id = sample_data["user"].id
 
@@ -129,7 +129,7 @@ def test_bulk_import_syncs_subject_totals(client, session, sample_data):
 
     file_bytes = io.BytesIO(json.dumps(import_data).encode("utf-8"))
     res = client.post(
-        f"/api/v1/import/{user_id}",
+        f"/api/v2/import/{user_id}",
         files={"file": ("import.json", file_bytes, "application/json")},
     )
     assert res.status_code == 200

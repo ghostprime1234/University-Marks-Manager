@@ -10,9 +10,9 @@ The app loads environment variables from a `.env` file at the repo root (via `py
 | `ENABLE_DEBUG_ROUTES` | Enable debug endpoints (`/api/<ver>/_debug`)      | `false`                                         |
 | `DEBUG_TOKEN`         | Optional token required to access debug routes    | unset                                           |
 | `DATABASE_URL`        | SQLAlchemy URL for Postgres                       | unset ➜ falls back to SQLite at `data/marks.db` |
-| `APP_VERSION`         | Version string shown in footer                    | `dev` if unset                                  |
+| `APP_VERSION`         | Version string shown in footer                    | `2.1.0` (from `src/app/version.py`)             |
 | `ENV`                 | Environment label in footer (`dev/prod/...`)      | `dev`                                           |
-| `API_VERSION`         | API version prefix (used as `/api/<API_VERSION>`) | `v1`                                            |
+| `API_VERSION`         | API version prefix (used as `/api/<API_VERSION>`) | `v2`                                            |
 
 Docker Compose also uses `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` from `.env` to provision Postgres.
 

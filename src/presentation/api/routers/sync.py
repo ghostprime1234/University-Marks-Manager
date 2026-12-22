@@ -1,6 +1,7 @@
-"""FastAPI routers for delta sync (/api/v1/sync/*, /sync/*) and local device controls (/local/*)."""
+"""FastAPI routers for delta sync (/api/v2/sync/*, /sync/*) and local device controls (/local/*)."""
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 import tempfile
@@ -19,6 +20,7 @@ from src.core.services.sync_client import (
     PrePushGuard,
     PureLocalModeError,
     SyncClient,
+    resolve_sync_api_prefix,
 )
 from src.core.services.sync_schema import (
     SyncPullResponse,
@@ -28,6 +30,8 @@ from src.core.services.sync_schema import (
 )
 from src.core.services.sync_server import SyncServerService
 from src.presentation.api.deps import get_session
+
+logger = logging.getLogger(__name__)
 
 sync_router = APIRouter()
 local_router = APIRouter(dependencies=[Depends(get_current_user_id)])
@@ -58,7 +62,7 @@ def _cleanup_file(path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Delta Sync Endpoints (/api/v1/sync/* and /sync/* aliases)
+# Delta Sync Endpoints (/api/v2/sync/* and /sync/* aliases)
 # ---------------------------------------------------------------------------
 
 
@@ -149,7 +153,14 @@ def local_sync_now(
         }
 
     token = extract_token_from_request(request)
-    client.transport = HttpSyncTransport(base_url=remote_url, auth_token=token)
+    has_token = bool(token)
+    if not has_token:
+        logger.warning("Local sync-now triggered without auth token (has_token=%s)", has_token)
+    client.transport = HttpSyncTransport(
+        base_url=remote_url,
+        auth_token=token,
+        api_prefix=resolve_sync_api_prefix(),
+    )
     try:
         result = client.sync_now()
     except PureLocalModeError as exc:
@@ -171,7 +182,7 @@ def local_sqlite_snapshot(session: Session = Depends(get_session)) -> FileRespon
     if url is None or url.get_backend_name() != "sqlite" or not url.database or url.database == ":memory:":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Atomic SQLite snapshot is only available for file-backed SQLite databases. Use /api/v1/export for JSON export.",
+            detail="Atomic SQLite snapshot is only available for file-backed SQLite databases. Use /api/v2/export for JSON export.",
         )
 
     src_path = Path(url.database)

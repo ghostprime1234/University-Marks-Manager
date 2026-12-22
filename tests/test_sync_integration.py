@@ -166,7 +166,7 @@ def sync_env():
 
 
 # ---------------------------------------------------------------------------
-# 1. Duplicate op_id retries via /api/v1/sync/push and /sync/push alias
+# 1. Duplicate op_id retries via /api/v2/sync/push and /sync/push alias
 # ---------------------------------------------------------------------------
 
 
@@ -196,7 +196,7 @@ def test_duplicate_op_id_retries_via_api_and_alias(sync_env):
         ],
     }
 
-    r1 = tc.post("/api/v1/sync/push", json=body, headers=_auth_headers())
+    r1 = tc.post("/api/v2/sync/push", json=body, headers=_auth_headers())
     assert r1.status_code == 200
     res1 = r1.json()["results"][0]
     assert res1["status"] == "applied"
@@ -215,7 +215,7 @@ def test_duplicate_op_id_retries_via_api_and_alias(sync_env):
 
 
 # ---------------------------------------------------------------------------
-# 2. Cursor pagination across /api/v1/sync/pull and /sync/pull alias
+# 2. Cursor pagination across /api/v2/sync/pull and /sync/pull alias
 # ---------------------------------------------------------------------------
 
 
@@ -244,14 +244,14 @@ def test_cursor_pagination_across_api_and_alias(sync_env):
     ]
 
     push_r = tc.post(
-        "/api/v1/sync/push",
+        "/api/v2/sync/push",
         json={"client_id": "client-pager", "ops": ops},
         headers=_auth_headers(),
     )
     assert push_r.status_code == 200
 
-    # Page 1 via /api/v1/sync/pull
-    p1 = tc.get("/api/v1/sync/pull", params={"since": 0, "limit": 2}, headers=_auth_headers())
+    # Page 1 via /api/v2/sync/pull
+    p1 = tc.get("/api/v2/sync/pull", params={"since": 0, "limit": 2}, headers=_auth_headers())
     assert p1.status_code == 200
     d1 = p1.json()
     assert len(d1["changes"]) == 2
@@ -270,9 +270,9 @@ def test_cursor_pagination_across_api_and_alias(sync_env):
     assert d2["has_more"] is True
     assert d2["next_cursor"] == d2["changes"][-1]["seq"]
 
-    # Page 3 via /api/v1/sync/pull
+    # Page 3 via /api/v2/sync/pull
     p3 = tc.get(
-        "/api/v1/sync/pull",
+        "/api/v2/sync/pull",
         params={"since": d2["next_cursor"], "limit": 2},
         headers=_auth_headers(),
     )
@@ -377,7 +377,8 @@ def test_two_client_lww_convergence(sync_env):
 # ---------------------------------------------------------------------------
 
 
-def test_pure_local_guard_returns_http_409_and_raises_error(sync_env):
+def test_pure_local_guard_returns_http_409_and_raises_error(sync_env, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("SYNC_REMOTE_URL", raising=False)
     tc: TestClient = sync_env["client"]
     headers = _auth_headers()
 
@@ -392,9 +393,9 @@ def test_pure_local_guard_returns_http_409_and_raises_error(sync_env):
 
     # All sync push/pull/sync-now endpoints MUST return HTTP 409 Conflict
     push_body = {"client_id": "client-blocked", "ops": []}
-    assert tc.post("/api/v1/sync/push", json=push_body, headers=headers).status_code == 409
+    assert tc.post("/api/v2/sync/push", json=push_body, headers=headers).status_code == 409
     assert tc.post("/sync/push", json=push_body, headers=headers).status_code == 409
-    assert tc.get("/api/v1/sync/pull", headers=headers).status_code == 409
+    assert tc.get("/api/v2/sync/pull", headers=headers).status_code == 409
     assert tc.get("/sync/pull", headers=headers).status_code == 409
     assert tc.post("/local/sync-now", headers=headers).status_code == 409
 
@@ -411,8 +412,8 @@ def test_pure_local_guard_returns_http_409_and_raises_error(sync_env):
     assert toggle_off.status_code == 200
     assert toggle_off.json()["pure_local_mode"] is False
 
-    assert tc.post("/api/v1/sync/push", json=push_body, headers=headers).status_code == 200
-    assert tc.get("/api/v1/sync/pull", headers=headers).status_code == 200
+    assert tc.post("/api/v2/sync/push", json=push_body, headers=headers).status_code == 200
+    assert tc.get("/api/v2/sync/pull", headers=headers).status_code == 200
     assert tc.post("/local/sync-now", headers=headers).status_code == 200
 
 
@@ -512,7 +513,7 @@ def test_settings_ui_pure_local_toggle_sync_now_and_existing_export_intact(sync_
     assert "Offline &amp; Sync" in page.text
     assert "Pure Local: OFF" in page.text
     assert 'id="sync-now-btn"' in page.text
-    assert "/api/v1/export" in page.text
+    assert "/api/v2/export" in page.text
 
     # Toggle Pure Local ON via /settings form
     r_on = tc.post("/settings/sync/pure-local", data={"enabled": "true"}, headers=headers, follow_redirects=False)
@@ -534,7 +535,7 @@ def test_settings_ui_pure_local_toggle_sync_now_and_existing_export_intact(sync_
     assert "Pure Local: OFF" in page_off.text
 
     # Existing JSON export endpoint remains intact
-    exp = tc.get("/api/v1/export", headers=headers)
+    exp = tc.get("/api/v2/export", headers=headers)
     assert exp.status_code == 200
     exported = exp.json()
     assert "semesters" in exported

@@ -19,38 +19,38 @@
 
 ## Key API endpoints (examples)
 
-JSON API is mounted under `/api/<API_VERSION>` (default `/api/v1`). Replace host/port as needed.
+JSON API is mounted under `/api/<API_VERSION>` (default `/api/v2`). Replace host/port as needed.
 
 ### List subjects
 
-- GET /api/v1/subjects
-- curl: curl -sS http://localhost:8000/api/v1/subjects
+- GET /api/v2/subjects
+- curl: curl -sS http://localhost:8000/api/v2/subjects
 
 ### Create a subject
 
-- POST /api/v1/subjects
+- POST /api/v2/subjects
 - curl:
-  curl -X POST http://localhost:8000/api/v1/subjects \
+  curl -X POST http://localhost:8000/api/v2/subjects \
    -H "Content-Type: application/json" \
    -d '{"code":"COMP101","name":"Intro to Programming","sync":false}'
 
 ### Get subject by id
 
-- GET /api/v1/subjects/{subject_id}
-- curl: curl http://localhost:8000/api/v1/subjects/1
+- GET /api/v2/subjects/{subject_id}
+- curl: curl http://localhost:8000/api/v2/subjects/1
 
 ### Update subject
 
-- PUT /api/v1/subjects/{subject_id}
+- PUT /api/v2/subjects/{subject_id}
 - curl:
-  curl -X PUT http://localhost:8000/api/v1/subjects/1 \
+  curl -X PUT http://localhost:8000/api/v2/subjects/1 \
    -H "Content-Type: application/json" \
    -d '{"name":"Programming I"}'
 
 ### Delete subject
 
-- DELETE /api/v1/subjects/{subject_id}
-- curl: curl -X DELETE http://localhost:8000/api/v1/subjects/1
+- DELETE /api/v2/subjects/{subject_id}
+- curl: curl -X DELETE http://localhost:8000/api/v2/subjects/1
 
 ### List assessments for a subject (API routes under /api/<API_VERSION>)
 
@@ -82,20 +82,20 @@ For JSON workflows and request bodies, use the interactive docs at `/docs`.
 
   - SESSION_SECRET_KEY — required for sessions
   - DATABASE_URL — Postgres URL; otherwise falls back to SQLite file at `data/marks.db`
-  - APP_VERSION — footer version string (e.g., 0.6.0+<sha>)
+  - APP_VERSION — footer version string (e.g., 2.1.0)
   - ENV — footer environment label (dev|staging|prod)
   - ENABLE_DEBUG_ROUTES — optional debug endpoints
-  - API_VERSION — versioned API prefix (e.g., v1)
+  - API_VERSION — versioned API prefix (e.g., v2)
 
 - Example .env (local)
   SESSION_SECRET_KEY=change-me
 
   # DATABASE_URL=postgresql://user:pass@host/db # optional
 
-  APP_VERSION=0.6.0
+  APP_VERSION=2.1.0
   ENV=dev
   ENABLE_DEBUG_ROUTES=false
-  API_VERSION=v1
+  API_VERSION=v2
 
 - Load .env using python-dotenv or the project's configuration loader.
 

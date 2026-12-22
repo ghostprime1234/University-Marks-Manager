@@ -418,6 +418,10 @@ def register_sync_hooks(target: Any = Session) -> None:
     target_id = id(target)
     if target_id in _REGISTERED_TARGETS:
         return
+    if not isinstance(target, type) and any(
+        id(cls) in _REGISTERED_TARGETS for cls in type(target).__mro__
+    ):
+        return
     event.listen(target, "before_flush", _before_flush)
     event.listen(target, "after_flush", _after_flush)
     event.listen(target, "after_commit", _after_commit)

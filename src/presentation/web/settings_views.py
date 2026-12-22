@@ -1,5 +1,7 @@
+import logging
 import os
 from typing import List, Optional
+import httpx
 from fastapi import APIRouter, Depends, Form, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlmodel import Session, col, select, desc, func
@@ -13,10 +15,46 @@ from src.core.services.sync_client import (
     PrePushGuard,
     PureLocalModeError,
     SyncClient,
+    resolve_sync_api_prefix,
 )
+from src.core.services.sync_schema import SyncError
 from src.core.auth import ensure_uuid, extract_token_from_request
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
+
+
+def _extract_http_error_detail(response: httpx.Response) -> str:
+    """Extract a concise human-readable error detail from an HTTP error response."""
+    try:
+        data = response.json()
+        if isinstance(data, dict):
+            detail = data.get("detail") or data.get("message") or data.get("error")
+            if detail:
+                return str(detail)
+    except Exception:
+        pass
+    text = (response.text or "").strip()
+    if text:
+        return text[:200]
+    return response.reason_phrase or "Request failed"
+
+
+def _format_sync_error_message(exc: Exception, *, has_token: bool) -> str:
+    """Build a clear flash message for manual Sync Now failures."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        status_code = exc.response.status_code
+        detail = _extract_http_error_detail(exc.response)
+        message = f"Sync failed (HTTP {status_code}): {detail}"
+    elif isinstance(exc, httpx.RequestError):
+        message = f"Sync failed (network error): {exc}"
+    else:
+        message = f"Sync failed: {exc}"
+
+    if not has_token:
+        message += " Hint: no auth token was found in your session or cookies; please sign out and sign in again."
+    return message
 
 @router.get("/settings", response_class=HTMLResponse)
 def settings_page(request: Request, session: Session = Depends(get_session)):
@@ -104,6 +142,7 @@ def settings_page(request: Request, session: Session = Depends(get_session)):
         .order_by(desc(GradeScale.min_mark))
     ).all()
     sync_status = SyncClient(session).get_status()
+    flash_message = request.session.pop("flash_message", None)
     return _render(request, "settings.html", {
         "wam_bands": wam_bands,
         "gpa_bands": gpa_bands,
@@ -111,6 +150,7 @@ def settings_page(request: Request, session: Session = Depends(get_session)):
         "course": course,
         "all_scale_names": all_scale_names,
         "sync_status": sync_status,
+        "flash_message": flash_message,
         "breadcrumbs": [{"label": "Settings", "url": None}],
     })
 
@@ -152,11 +192,20 @@ def trigger_sync_now_from_settings(
         request.session["flash_message"] = "Sync ready (no remote sync server configured)."
         return RedirectResponse(url="/settings", status_code=303)
 
+    auth_token = extract_token_from_request(request)
+    has_token = bool(auth_token)
+    if not has_token:
+        logger.warning(
+            "Manual sync triggered from /settings without auth token (has_token=%s)",
+            has_token,
+        )
+
     client = SyncClient(
         session,
         transport=HttpSyncTransport(
             base_url=remote_url,
-            auth_token=extract_token_from_request(request),
+            auth_token=auth_token,
+            api_prefix=resolve_sync_api_prefix(),
         ),
     )
     try:
@@ -165,8 +214,16 @@ def trigger_sync_now_from_settings(
             f"Sync complete: pushed {summary['acked']}/{summary['pushed']}, "
             f"pulled {summary['applied']} change(s)."
         )
-    except Exception as exc:
-        request.session["flash_message"] = f"Sync failed: {exc}"
+    except (httpx.HTTPStatusError, httpx.RequestError, SyncError, Exception) as exc:
+        logger.warning(
+            "Manual sync from /settings failed (has_token=%s, error_type=%s)",
+            has_token,
+            type(exc).__name__,
+        )
+        request.session["flash_message"] = _format_sync_error_message(
+            exc,
+            has_token=has_token,
+        )
 
     return RedirectResponse(url="/settings", status_code=303)
 

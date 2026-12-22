@@ -88,13 +88,13 @@ def test_verify_supabase_token_invalid_signature(monkeypatch):
 
 
 def test_user_courses_endpoints_require_auth(client):
-    """Accessing /api/v1/user-courses without auth returns 401."""
-    resp = client.get("/api/v1/user-courses/")
+    """Accessing /api/v2/user-courses without auth returns 401."""
+    resp = client.get("/api/v2/user-courses/")
     assert resp.status_code == 401
 
 
 def test_user_courses_endpoints_with_bearer_token(client, session, sample_data, monkeypatch):
-    """Accessing /api/v1/user-courses with valid Supabase Bearer token manages enrollments."""
+    """Accessing /api/v2/user-courses with valid Supabase Bearer token manages enrollments."""
     monkeypatch.setenv("SUPABASE_JWT_SECRET", TEST_JWT_SECRET)
     user_id = uuid.uuid4()
     token = create_test_token(user_id)
@@ -103,13 +103,13 @@ def test_user_courses_endpoints_with_bearer_token(client, session, sample_data, 
     course_id = sample_data["course"].id
 
     # 1. Initially user has no courses
-    res_list = client.get("/api/v1/user-courses/", headers=auth_headers)
+    res_list = client.get("/api/v2/user-courses/", headers=auth_headers)
     assert res_list.status_code == 200
     assert res_list.json() == []
 
     # 2. Enroll user in course CS101
     res_add = client.post(
-        "/api/v1/user-courses/",
+        "/api/v2/user-courses/",
         json={"course_id": course_id, "is_default": True},
         headers=auth_headers,
     )
@@ -131,28 +131,28 @@ def test_user_courses_endpoints_with_bearer_token(client, session, sample_data, 
     session.commit()
 
     res_add2 = client.post(
-        "/api/v1/user-courses/",
+        "/api/v2/user-courses/",
         json={"course_id": course2.id, "is_default": False},
         headers=auth_headers,
     )
     assert res_add2.status_code == 201
 
     # 4. List user courses
-    res_list2 = client.get("/api/v1/user-courses/", headers=auth_headers)
+    res_list2 = client.get("/api/v2/user-courses/", headers=auth_headers)
     assert res_list2.status_code == 200
     enrolled = res_list2.json()
     assert len(enrolled) == 2
 
     # 5. Switch default course to course2
     res_default = client.patch(
-        f"/api/v1/user-courses/{course2.id}/default",
+        f"/api/v2/user-courses/{course2.id}/default",
         headers=auth_headers,
     )
     assert res_default.status_code == 200
     assert res_default.json()["is_default"] is True
 
     # Verify course 1 is no longer default
-    res_list3 = client.get("/api/v1/user-courses/", headers=auth_headers)
+    res_list3 = client.get("/api/v2/user-courses/", headers=auth_headers)
     c1 = next(c for c in res_list3.json() if c["course_id"] == course_id)
     c2 = next(c for c in res_list3.json() if c["course_id"] == course2.id)
     assert c1["is_default"] is False
@@ -160,13 +160,13 @@ def test_user_courses_endpoints_with_bearer_token(client, session, sample_data, 
 
     # 6. Delete enrollment
     res_del = client.delete(
-        f"/api/v1/user-courses/{course2.id}",
+        f"/api/v2/user-courses/{course2.id}",
         headers=auth_headers,
     )
     assert res_del.status_code == 204
 
     # Course 1 should automatically be restored as default
-    res_list4 = client.get("/api/v1/user-courses/", headers=auth_headers)
+    res_list4 = client.get("/api/v2/user-courses/", headers=auth_headers)
     assert len(res_list4.json()) == 1
     assert res_list4.json()[0]["course_id"] == course_id
     assert res_list4.json()[0]["is_default"] is True
@@ -180,7 +180,7 @@ def test_subjects_endpoint_with_user_filtering(client, session, sample_data, mon
     auth_headers = {"Authorization": f"Bearer {token}"}
 
     # User is not enrolled in CS101, so user_only query returns empty
-    res = client.get("/api/v1/subjects/?user_only=true", headers=auth_headers)
+    res = client.get("/api/v2/subjects/?user_only=true", headers=auth_headers)
     assert res.status_code == 200
     assert res.json() == []
 
@@ -190,7 +190,7 @@ def test_subjects_endpoint_with_user_filtering(client, session, sample_data, mon
     session.commit()
 
     # Now subjects belonging to CS101 appear
-    res2 = client.get("/api/v1/subjects/?user_only=true", headers=auth_headers)
+    res2 = client.get("/api/v2/subjects/?user_only=true", headers=auth_headers)
     assert res2.status_code == 200
     subjects = res2.json()
     assert len(subjects) == 1

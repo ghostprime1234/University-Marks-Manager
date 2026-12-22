@@ -19,7 +19,7 @@ services:
     ports:
       - "${WEB_PORT:-8001}:8001"
     networks:
-      - databases_bigdata-net
+      - bigdata-net
     env_file:
       - .env
     environment:
@@ -31,6 +31,7 @@ services:
       - DB_HOST=${DB_HOST}
       - DB_PORT=${DB_PORT}
       - DB_NAME=${POSTGRES_DB}
+      - SYNC_REMOTE_URL=${SYNC_REMOTE_URL:-https://marks.michaelslabs.com}
     volumes:
       - ./:/app:Z
 
@@ -41,7 +42,7 @@ services:
     ports:
       - "${AUTH_PORT:-9999}:9999"
     networks:
-      - databases_bigdata-net
+      - bigdata-net
     environment:
       GOTRUE_API_HOST: 0.0.0.0
       GOTRUE_API_PORT: 9999
@@ -65,5 +66,5 @@ services:
       GOTRUE_SMTP_SENDER_NAME: ${SMTP_SENDER_NAME}
 
 networks:
-  databases_bigdata-net:
+  bigdata-net:
     external: true

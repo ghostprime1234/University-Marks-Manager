@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
+from urllib.parse import unquote
 import uuid
 from typing import Any, Dict, Optional, Union
 
@@ -114,12 +115,24 @@ def extract_token_from_request(request: Request) -> Optional[str]:
     for cookie_key in ("sb_access_token", "sb-access-token", "access_token"):
         cookie_token = request.cookies.get(cookie_key)
         if cookie_token:
-            return cookie_token
+            decoded = unquote(cookie_token).strip()
+            if decoded.startswith("Bearer "):
+                decoded = decoded.split(" ", 1)[1].strip()
+            if decoded:
+                return decoded
 
-    # Check Starlette session
-    session_token = request.session.get("access_token") if hasattr(request, "session") else None
-    if session_token:
-        return session_token
+    # Check Starlette session (avoid AssertionError if SessionMiddleware is not installed)
+    session_token = (
+        request.session.get("access_token")
+        if "session" in request.scope
+        else None
+    )
+    if isinstance(session_token, str):
+        cleaned = session_token.strip()
+        if cleaned.startswith("Bearer "):
+            cleaned = cleaned.split(" ", 1)[1].strip()
+        if cleaned:
+            return cleaned
 
     return None
 

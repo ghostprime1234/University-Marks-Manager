@@ -19,25 +19,25 @@ Notes:
 - Some actions return fragments for HTMX swaps (inline edits, selectors).
 - Legacy URLs with `?year=` are redirected to the pretty routes above.
 
-## JSON API (`/api/v1`)
+## JSON API (`/api/v2`)
 
-Base path: `/api/v1`. Selected endpoints (see Swagger `/docs` for full list):
+Base path: `/api/v2`. Selected endpoints (see Swagger `/docs` for full list):
 
 | Method | Path                              | Description                       |
 | ------ | --------------------------------- | --------------------------------- |
-| GET    | `/api/v1/semesters`               | List semesters (optional `year`)  |
-| POST   | `/api/v1/semesters`               | Create semester                   |
-| GET    | `/api/v1/semesters/{semester_id}` | Get semester                      |
-| PUT    | `/api/v1/semesters/{semester_id}` | Update semester                   |
-| DELETE | `/api/v1/semesters/{semester_id}` | Delete semester                   |
-| GET    | `/api/v1/subjects`                | List subjects (filters supported) |
-| POST   | `/api/v1/subjects`                | Create subject                    |
-| GET    | `/api/v1/subjects/{subject_id}`   | Get subject                       |
-| PUT    | `/api/v1/subjects/{subject_id}`   | Update subject                    |
-| DELETE | `/api/v1/subjects/{subject_id}`   | Delete subject                    |
-| GET    | `/api/v1/_health`                 | API health check                  |
+| GET    | `/api/v2/semesters`               | List semesters (optional `year`)  |
+| POST   | `/api/v2/semesters`               | Create semester                   |
+| GET    | `/api/v2/semesters/{semester_id}` | Get semester                      |
+| PUT    | `/api/v2/semesters/{semester_id}` | Update semester                   |
+| DELETE | `/api/v2/semesters/{semester_id}` | Delete semester                   |
+| GET    | `/api/v2/subjects`                | List subjects (filters supported) |
+| POST   | `/api/v2/subjects`                | Create subject                    |
+| GET    | `/api/v2/subjects/{subject_id}`   | Get subject                       |
+| PUT    | `/api/v2/subjects/{subject_id}`   | Update subject                    |
+| DELETE | `/api/v2/subjects/{subject_id}`   | Delete subject                    |
+| GET    | `/api/v2/_health`                 | API health check                  |
 
-Assignments and exams have additional endpoints under `/api/v1/subjects/...` — consult `/docs` for schemas and request bodies.
+Assignments and exams have additional endpoints under `/api/v2/subjects/...` — consult `/docs` for schemas and request bodies.
 
 ### Assignment Field Rules
 
@@ -73,4 +73,4 @@ Persisted per subject in `ExamSettings`:
 
 ## Versioning
 
-API is versioned under `/api/v1`. Legacy `/api/*` requests are redirected with HTTP 308.
+API is versioned under `/api/v2`. Legacy `/api/*` requests are redirected with HTTP 308.
