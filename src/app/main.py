@@ -59,12 +59,9 @@ except Exception:
 app_name = os.getenv("APP_NAME", "Marks Manager")
 raw_app_version = os.getenv("APP_VERSION", DEFAULT_APP_VERSION).strip()
 app_version = raw_app_version.lstrip("vV") or DEFAULT_APP_VERSION
+
 raw_api_version = os.getenv("API_VERSION", DEFAULT_API_VERSION).strip().strip("/")
-api_version = (
-    f"v{raw_api_version}"
-    if raw_api_version.isdigit()
-    else (raw_api_version or DEFAULT_API_VERSION)
-)
+api_version = raw_api_version.lstrip("vV") or DEFAULT_API_VERSION.lstrip("vV")
 
 @asynccontextmanager
 async def lifespan(fastapi_app: FastAPI):
