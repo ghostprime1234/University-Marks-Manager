@@ -24,7 +24,7 @@ from dotenv import load_dotenv
 # Local imports
 from src.infrastructure.db import models  # noqa: F401
 from src.infrastructure.db.engine import engine, wait_for_database
-from src.presentation.api.routers import api_router as api
+from src.presentation.api.routers import api_router as api, sync_router, local_router
 from src.presentation.web.views import views
 from src.core.auth import extract_token_from_request, verify_supabase_token, ensure_uuid
 
@@ -138,6 +138,8 @@ API_PREFIX = f"/api/{api_version}" if api_version else "/api"
 APPLICATION.include_router(api, prefix=API_PREFIX)
 if raw_api_version and raw_api_version != api_version:
     APPLICATION.include_router(api, prefix=f"/api/{raw_api_version}")
+APPLICATION.include_router(sync_router, prefix="/sync", tags=["Sync"])
+APPLICATION.include_router(local_router, prefix="/local", tags=["Local"])
 APPLICATION.include_router(views)
 APPLICATION.include_router(auth_proxy_router)
 

@@ -1,13 +1,20 @@
+import os
 from typing import List, Optional
-from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, Depends, Form, Request, status
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlmodel import Session, col, select, desc, func
 
 from src.presentation.api.deps import get_session
 from src.infrastructure.db.models import GradeScale, Course, UserCourse
 from src.presentation.web.template_helpers import _render
 from src.core.services.grade_calculator import GradeCalculator
-from src.core.auth import ensure_uuid
+from src.core.services.sync_client import (
+    HttpSyncTransport,
+    PrePushGuard,
+    PureLocalModeError,
+    SyncClient,
+)
+from src.core.auth import ensure_uuid, extract_token_from_request
 
 router = APIRouter()
 
@@ -96,14 +103,72 @@ def settings_page(request: Request, session: Session = Depends(get_session)):
         )
         .order_by(desc(GradeScale.min_mark))
     ).all()
+    sync_status = SyncClient(session).get_status()
     return _render(request, "settings.html", {
         "wam_bands": wam_bands,
         "gpa_bands": gpa_bands,
         "current_scale_name": current_scale_name,
         "course": course,
         "all_scale_names": all_scale_names,
+        "sync_status": sync_status,
         "breadcrumbs": [{"label": "Settings", "url": None}],
     })
+
+
+@router.post("/settings/sync/pure-local")
+def toggle_pure_local_mode(
+    request: Request,
+    enabled: Optional[str] = Form(None),
+    session: Session = Depends(get_session),
+):
+    """Toggle Pure Local mode from the /settings UI."""
+    is_enabled = str(enabled or "").strip().lower() in ("1", "true", "yes", "on")
+    SyncClient(session).set_pure_local(is_enabled)
+    request.session["flash_message"] = (
+        "Pure Local mode enabled. Cloud sync is disabled on this device."
+        if is_enabled
+        else "Pure Local mode disabled. Cloud sync is now enabled."
+    )
+    return RedirectResponse(url="/settings", status_code=303)
+
+
+@router.post("/settings/sync/now")
+def trigger_sync_now_from_settings(
+    request: Request,
+    session: Session = Depends(get_session),
+):
+    """Trigger a manual sync from /settings, respecting Pure Local mode."""
+    try:
+        PrePushGuard.assert_sync_allowed(session)
+    except PureLocalModeError as exc:
+        accept = request.headers.get("accept", "")
+        if "application/json" in accept and "text/html" not in accept:
+            return JSONResponse(status_code=status.HTTP_409_CONFLICT, content={"detail": str(exc)})
+        request.session["flash_message"] = str(exc)
+        return RedirectResponse(url="/settings", status_code=303)
+
+    remote_url = os.getenv("SYNC_REMOTE_URL", "").strip()
+    if not remote_url:
+        request.session["flash_message"] = "Sync ready (no remote sync server configured)."
+        return RedirectResponse(url="/settings", status_code=303)
+
+    client = SyncClient(
+        session,
+        transport=HttpSyncTransport(
+            base_url=remote_url,
+            auth_token=extract_token_from_request(request),
+        ),
+    )
+    try:
+        summary = client.sync_now()
+        request.session["flash_message"] = (
+            f"Sync complete: pushed {summary['acked']}/{summary['pushed']}, "
+            f"pulled {summary['applied']} change(s)."
+        )
+    except Exception as exc:
+        request.session["flash_message"] = f"Sync failed: {exc}"
+
+    return RedirectResponse(url="/settings", status_code=303)
 
 
 @router.get("/courses", response_class=HTMLResponse)
