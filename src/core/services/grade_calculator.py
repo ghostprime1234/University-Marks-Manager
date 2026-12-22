@@ -169,6 +169,8 @@ class GradeCalculator:
             query = query.where(col(Semester.course_id) == course_id)
 
         query = query.where(
+            col(Subject.deleted_at).is_(None),
+            col(Semester.deleted_at).is_(None),
             col(Subject.total_mark).is_not(None),
             col(Subject.total_mark) > 0,
             col(Subject.is_finalized).is_(True)
@@ -398,9 +400,22 @@ class GradeCalculator:
         threshold = self.min_category_threshold if min_category_threshold is None else min_category_threshold
 
         # 1. Setup Data
-        rules = self.session.execute(select(SubjectRule).where(col(SubjectRule.subject_id) == subject.id)).scalars().all()
-        all_assignments = list(getattr(subject, "assignments", []) or [])
-        exam_record = self.session.execute(select(Examination).where(col(Examination.subject_id) == subject.id)).scalars().first()
+        rules = self.session.execute(
+            select(SubjectRule).where(
+                col(SubjectRule.subject_id) == subject.id,
+                col(SubjectRule.deleted_at).is_(None),
+            )
+        ).scalars().all()
+        all_assignments = [
+            a for a in (getattr(subject, "assignments", []) or [])
+            if getattr(a, "deleted_at", None) is None
+        ]
+        exam_record = self.session.execute(
+            select(Examination).where(
+                col(Examination.subject_id) == subject.id,
+                col(Examination.deleted_at).is_(None),
+            )
+        ).scalars().first()
 
         summary: list[dict[str, Any]] = []
         used_assignment_ids: set[int] = set()
@@ -658,13 +673,21 @@ class GradeCalculator:
     def sync_subject_total(self, subject_id: int, min_category_threshold: int | None = None) -> float | None:
         """Recalculates subject summary and persists total_mark and is_finalized."""
         subject = self.session.get(Subject, subject_id)
-        if not subject:
+        if not subject or getattr(subject, "deleted_at", None) is not None:
             return None
 
         # Re-use existing comprehensive calculation logic
         summary_result = self.calculate_subject_summary(subject, min_category_threshold=min_category_threshold)
-        all_assignments = list(getattr(subject, "assignments", []) or [])
-        exam_record = self.session.execute(select(Examination).where(col(Examination.subject_id) == subject.id)).scalars().first()
+        all_assignments = [
+            a for a in (getattr(subject, "assignments", []) or [])
+            if getattr(a, "deleted_at", None) is None
+        ]
+        exam_record = self.session.execute(
+            select(Examination).where(
+                col(Examination.subject_id) == subject.id,
+                col(Examination.deleted_at).is_(None),
+            )
+        ).scalars().first()
         has_exam = getattr(subject, "has_exam", False)
 
         if not all_assignments and not exam_record and not has_exam:

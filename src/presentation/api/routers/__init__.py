@@ -15,6 +15,7 @@ from .courses import courses_router
 from .export import router as export_router
 from .import_data import router as import_router
 from .user_courses import router as user_courses_router
+from .sync import sync_router, local_router
 
 api_router = APIRouter()
 # Namespace each resource router to avoid path shadowing like /api/{id} catching /api/_health
@@ -24,6 +25,7 @@ api_router.include_router(assignments_router, prefix="/assignments", tags=["Assi
 api_router.include_router(exams_router, prefix="/exams", tags=["Exams"])
 api_router.include_router(export_router, prefix="/export", tags=["Export"])
 api_router.include_router(import_router, prefix="/import", tags=["Import"])
+api_router.include_router(sync_router, prefix="/sync", tags=["Sync"])
 api_router.include_router(user_courses_router)
 api_router.include_router(courses_router)  # already has /courses prefix
 
@@ -73,4 +75,4 @@ def api_debug(request: Request) -> dict:
 		"hint": "If a route shows false, restart or rebuild the web container to pick up recent code.",
 	}
 
-__all__ = ["api_router"]
+__all__ = ["api_router", "sync_router", "local_router"]

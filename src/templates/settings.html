@@ -9,6 +9,72 @@
     <a href="/" class="btn btn-sm sm:btn-md btn-ghost">Back to Home</a>
   </div>
 
+  {% if sync_status %}
+  <div class="card bg-base-100 shadow-xl border border-base-200 w-full mb-6" id="offline-sync-card">
+    <div class="card-body p-4 sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <h3 class="card-title">Offline &amp; Sync</h3>
+        {% if sync_status.pure_local_mode %}
+        <span class="badge badge-warning font-semibold" id="pure-local-badge">Pure Local: ON</span>
+        {% else %}
+        <span class="badge badge-success font-semibold" id="pure-local-badge">Pure Local: OFF</span>
+        {% endif %}
+      </div>
+
+      <p class="text-sm opacity-75 mb-4">
+        Enable <strong>Pure Local Mode</strong> to keep all data strictly on this device and block any cloud push/pull requests.
+      </p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 text-sm">
+        <div class="bg-base-200 rounded-lg p-3">
+          <div class="opacity-60 text-xs">Pending Outbox</div>
+          <div class="font-bold text-lg tabular-nums" id="sync-pending-count">{{ sync_status.pending_outbox_count }}</div>
+        </div>
+        <div class="bg-base-200 rounded-lg p-3">
+          <div class="opacity-60 text-xs">Last Pull Cursor</div>
+          <div class="font-bold text-lg tabular-nums" id="sync-pull-cursor">{{ sync_status.last_pull_cursor }}</div>
+        </div>
+        <div class="bg-base-200 rounded-lg p-3">
+          <div class="opacity-60 text-xs">Last Sync</div>
+          <div class="font-semibold text-xs sm:text-sm truncate" id="sync-last-at">{{ sync_status.last_sync_at or "Never" }}</div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <form action="/settings/sync/pure-local" method="post" class="flex items-center gap-3">
+          <input type="hidden" name="enabled" value="{{ 'false' if sync_status.pure_local_mode else 'true' }}" />
+          <label class="label cursor-pointer gap-2 p-0">
+            <input
+              type="checkbox"
+              class="toggle toggle-warning"
+              id="pure-local-toggle"
+              {% if sync_status.pure_local_mode %}checked{% endif %}
+              onchange="this.form.submit()"
+            />
+            <span class="label-text font-medium">Pure Local Mode</span>
+          </label>
+          <noscript><button type="submit" class="btn btn-xs btn-outline">Save</button></noscript>
+        </form>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <form action="/settings/sync/now" method="post">
+            <button
+              type="submit"
+              id="sync-now-btn"
+              class="btn btn-sm btn-primary"
+              {% if sync_status.pure_local_mode %}disabled title="Disable Pure Local Mode to sync"{% endif %}
+            >
+              Sync Now
+            </button>
+          </form>
+          <a href="/api/{{ api_version }}/export" class="btn btn-sm btn-outline">Export JSON</a>
+          <a href="/local/snapshot" class="btn btn-sm btn-ghost">Download .db Snapshot</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
   <div class="card bg-base-100 shadow-xl border border-base-200 w-full">
     <div class="card-body p-4 sm:p-6">
       <h3 class="card-title mb-4">Grade Scales</h3>
